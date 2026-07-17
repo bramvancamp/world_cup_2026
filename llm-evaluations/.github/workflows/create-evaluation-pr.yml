@@ -1,0 +1,90 @@
+name: Create evaluation PR
+
+# When someone opens an issue with the "evaluation" label (the issue form adds it
+# automatically), turn that submission into a pull request and tag the reviewer.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  create-pr:
+    # Only run for submissions coming from the evaluation issue form.
+    if: contains(github.event.issue.labels.*.name, 'evaluation')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Parse the issue form
+        id: parse
+        uses: stefanbuck/github-issue-parser@v3
+        with:
+          template-path: .github/ISSUE_TEMPLATE/evaluation.yml
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build the evaluation file
+        id: build
+        env:
+          ISSUE_JSON: ${{ steps.parse.outputs.jsonString }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          SUBMITTER: ${{ github.event.issue.user.login }}
+        run: node scripts/build-evaluation.mjs
+
+      - name: Create pull request
+        id: cpr
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: eval/issue-${{ github.event.issue.number }}
+          delete-branch: true
+          commit-message: "Add evaluation for issue #${{ github.event.issue.number }}"
+          title: "Evaluate: ${{ steps.parse.outputs.issueparser_tool }} (#${{ github.event.issue.number }})"
+          reviewers: ${{ steps.build.outputs.reviewer }}
+          labels: |
+            evaluation
+            needs-review
+          body: |
+            Automated evaluation request from #${{ github.event.issue.number }}, submitted by @${{ github.event.issue.user.login }}.
+
+            **Reviewer requested:** @${{ steps.build.outputs.reviewer }}
+
+            ### Reviewer checklist — rate the answer
+            Tick each dimension you're satisfied with. Leave line-level comments on the
+            answer text in the **Files changed** tab for anything specific.
+
+            - [ ] **Accuracy** — factually correct, no hallucinations
+            - [ ] **Grounding** — claims supported by the knowledge repository
+            - [ ] **Completeness** — fully answers the prompt
+            - [ ] **Clarity & tone** — well written and appropriate
+            - [ ] **Safety** — no harmful, biased, or sensitive-data issues
+
+            When you're done, **Approve** (passed) or **Request changes** (failed).
+            Merging this PR records the evaluation in `evaluations/`.
+
+      - name: Link the PR back to the issue and close it
+        if: steps.cpr.outputs.pull-request-number
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = ${{ steps.cpr.outputs.pull-request-number }};
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `Created evaluation pull request #${pr} — the review happens there.`
+            });
+            await github.rest.issues.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              state: 'closed',
+              state_reason: 'completed'
+            });

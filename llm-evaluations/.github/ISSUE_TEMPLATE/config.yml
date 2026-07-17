@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: How evaluations work
+    url: https://github.com/bramvancamp/llm-evaluations/blob/main/README.md
+    about: Read how the prompt + answer becomes a reviewable pull request.

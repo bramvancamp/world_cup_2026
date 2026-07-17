@@ -1,0 +1,58 @@
+name: LLM Answer Evaluation
+description: Submit an LLM/RAG prompt + answer for a colleague to review the quality of.
+title: "[Eval]: "
+labels: ["evaluation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Paste the prompt you gave the AI tool and the answer it returned.
+        When you submit, a pull request is created automatically and the reviewer
+        you name below is tagged to assess the quality of the answer.
+  - type: input
+    id: tool
+    attributes:
+      label: AI tool
+      description: Which tool / assistant produced this answer.
+      placeholder: e.g. Internal RAG assistant
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model (if known)
+      placeholder: e.g. claude-sonnet-5
+    validations:
+      required: false
+  - type: input
+    id: knowledge_repo
+    attributes:
+      label: Knowledge repository / source
+      description: The knowledge base the answer was grounded in.
+      placeholder: e.g. policies-v3
+    validations:
+      required: false
+  - type: input
+    id: reviewer
+    attributes:
+      label: Reviewer (GitHub username)
+      description: The colleague who should review this answer. They must have access to this repository.
+      placeholder: e.g. octocat
+    validations:
+      required: true
+  - type: textarea
+    id: prompt
+    attributes:
+      label: Prompt
+      description: Exactly what you asked the AI tool.
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: answer
+    attributes:
+      label: Answer
+      description: Exactly what the AI tool replied.
+      render: markdown
+    validations:
+      required: true
